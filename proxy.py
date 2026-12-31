@@ -16,28 +16,78 @@ LLAMA_PORT = int(os.environ.get("LLAMA_PORT", "8081"))
 PROXY_PORT = int(os.environ.get("PORT", "8080"))
 
 MODELS = {
-    "qwen4": [
-        "-hf", "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
-        "-hff", "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf",
-        "--alias", "qwen4-35b-a3b-uncensored",
-        "--spec-type", "draft-mtp", "--spec-draft-n-max", "2",
-    ],
-    "glimmer": [
-        "-hf", "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
-        "-hff", "Muse-Glimmer-1.5-30B-Uncensored-Q8_0.gguf",
-        "--alias", "muse-glimmer-1.5-30b-uncensored",
-        "--no-mmproj",
-    ],
+    "qwen4": {
+        "repo": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+        "files": [
+            "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf",
+            "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00002-of-00002.gguf",
+        ],
+        "alias": "qwen4-35b-a3b-uncensored",
+        "extra": ["--spec-type", "draft-mtp", "--spec-draft-n-max", "2"],
+    },
+    "glimmer": {
+        "repo": "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
+        "files": ["Muse-Glimmer-1.5-30B-Uncensored-Q8_0.gguf"],
+        "alias": "muse-glimmer-1.5-30b-uncensored",
+        "extra": ["--no-mmproj"],
+    },
 }
+MODEL = MODELS.get(os.environ.get("MODEL", "qwen4"), MODELS["qwen4"])
+LOCAL_DIR = os.environ.get("LOCAL_MODEL_DIR", "/local-models")
 
-LLAMA_ARGS = [
-    "/app/llama-server",
-    *MODELS.get(os.environ.get("MODEL", "qwen4"), MODELS["qwen4"]),
-    "--host", "127.0.0.1", "--port", str(LLAMA_PORT),
-    "-ngl", "999", "-fa", "on", "-c", "196608", "-np", "1",
-    "-ctk", "q8_0", "-ctv", "q8_0", "--no-mmap",
-    "--jinja", "--reasoning-format", "deepseek",
-]
+
+def find_cached(repo, filename):
+    import glob
+    hf_home = os.environ.get("HF_HOME", "/workspace/.cache/huggingface")
+    pattern = os.path.join(
+        hf_home, "hub", "models--" + repo.replace("/", "--"),
+        "snapshots", "*", filename)
+    hits = glob.glob(pattern)
+    return hits[0] if hits else None
+
+
+def prepare_local_model():
+    """Copy model files from the (slow FUSE) global volume to local disk.
+
+    Returns the local path of the first file, or None if not cached yet
+    (then llama-server downloads via -hf into the global volume cache,
+    and the next restart will copy it locally)."""
+    import shutil
+    import time
+    os.makedirs(LOCAL_DIR, exist_ok=True)
+    for filename in MODEL["files"]:
+        local = os.path.join(LOCAL_DIR, filename)
+        if os.path.exists(local) and os.path.getsize(local) > 0:
+            continue
+        cached = find_cached(MODEL["repo"], filename)
+        if not cached:
+            print(f"not cached yet: {filename}", flush=True)
+            return None
+        print(f"copying {filename} to local disk...", flush=True)
+        start = time.time()
+        with open(cached, "rb") as src, open(local + ".part", "wb") as dst:
+            shutil.copyfileobj(src, dst, length=8 * 1024 * 1024)
+        os.rename(local + ".part", local)
+        size_gb = os.path.getsize(local) / 1e9
+        print(f"copied {filename}: {size_gb:.1f}GB in "
+              f"{time.time() - start:.0f}s", flush=True)
+    return os.path.join(LOCAL_DIR, MODEL["files"][0])
+
+
+def build_llama_args():
+    local_model = prepare_local_model()
+    if local_model:
+        source = ["-m", local_model]
+    else:
+        source = ["-hf", MODEL["repo"], "-hff", MODEL["files"][0]]
+    return [
+        "/app/llama-server", *source,
+        "--alias", MODEL["alias"], *MODEL["extra"],
+        "--host", "127.0.0.1", "--port", str(LLAMA_PORT),
+        "-ngl", "999", "-fa", "on", "-c", "196608", "-np", "1",
+        "-ctk", "q8_0", "-ctv", "q8_0",
+        "--jinja", "--reasoning-format", "deepseek",
+    ]
 
 
 def llama_ready() -> bool:
@@ -117,14 +167,17 @@ if __name__ == "__main__":
                 "/workspace/.cache/huggingface/hub/models--OS-Software*"):
             print(f"FORCE_REDOWNLOAD: removing {path}", flush=True)
             shutil.rmtree(path, ignore_errors=True)
+    server = ThreadingHTTPServer(("0.0.0.0", PROXY_PORT), Handler)
+    import threading
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print(f"proxy listening on 0.0.0.0:{PROXY_PORT}", flush=True)
+    llama_args = build_llama_args()
     api_key = os.environ.get("LLAMA_API_KEY")
     if api_key:
-        LLAMA_ARGS += ["--api-key", api_key]
-    proc = subprocess.Popen(LLAMA_ARGS)
-    server = ThreadingHTTPServer(("0.0.0.0", PROXY_PORT), Handler)
-    print(f"proxy listening on 0.0.0.0:{PROXY_PORT}, llama-server pid {proc.pid}",
-          flush=True)
+        llama_args += ["--api-key", api_key]
+    proc = subprocess.Popen(llama_args)
+    print(f"llama-server pid {proc.pid}", flush=True)
     try:
-        server.serve_forever()
+        proc.wait()
     finally:
         proc.terminate()
