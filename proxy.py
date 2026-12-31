@@ -21,7 +21,7 @@ LLAMA_ARGS = [
     "-hff", "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf",
     "--alias", "qwen4-35b-a3b-uncensored",
     "--host", "127.0.0.1", "--port", str(LLAMA_PORT),
-    "-ngl", "999", "-fa", "on", "-c", "65536", "-np", "1",
+    "-ngl", "999", "-fa", "on", "-c", "131072", "-np", "1",
     "-ctk", "q8_0", "-ctv", "q8_0",
     "--jinja", "--reasoning-format", "deepseek",
     "--spec-type", "draft-mtp", "--spec-draft-n-max", "2",
