@@ -60,8 +60,8 @@ def prepare_local_model():
         if os.path.exists(local) and os.path.getsize(local) > 0:
             continue
         cached = find_cached(MODEL["repo"], filename)
-        if not cached:
-            print(f"not cached yet: {filename}", flush=True)
+        if not cached or os.path.getsize(cached) < 1_000_000_000:
+            print(f"not cached yet (or empty): {filename}", flush=True)
             return None
         print(f"copying {filename} to local disk...", flush=True)
         start = time.time()
