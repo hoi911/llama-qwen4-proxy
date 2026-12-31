@@ -97,6 +97,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    api_key = os.environ.get("LLAMA_API_KEY")
+    if api_key:
+        LLAMA_ARGS += ["--api-key", api_key]
     proc = subprocess.Popen(LLAMA_ARGS)
     server = ThreadingHTTPServer(("0.0.0.0", PROXY_PORT), Handler)
     print(f"proxy listening on 0.0.0.0:{PROXY_PORT}, llama-server pid {proc.pid}",
