@@ -23,3 +23,4 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/llama-qwen4-proxy:latest
             ghcr.io/${{ github.repository_owner }}/llama-qwen4-proxy:ctx128k
+            ghcr.io/${{ github.repository_owner }}/llama-qwen4-proxy:pod2
