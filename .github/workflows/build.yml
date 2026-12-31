@@ -25,3 +25,5 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/llama-qwen4-proxy:ctx128k
             ghcr.io/${{ github.repository_owner }}/llama-qwen4-proxy:pod2
             ghcr.io/${{ github.repository_owner }}/llama-qwen4-proxy:ctx192k
+
+            ghcr.io/${{ github.repository_owner }}/llama-qwen4-proxy:global
