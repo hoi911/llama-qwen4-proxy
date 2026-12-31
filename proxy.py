@@ -35,7 +35,7 @@ LLAMA_ARGS = [
     *MODELS.get(os.environ.get("MODEL", "qwen4"), MODELS["qwen4"]),
     "--host", "127.0.0.1", "--port", str(LLAMA_PORT),
     "-ngl", "999", "-fa", "on", "-c", "196608", "-np", "1",
-    "-ctk", "q8_0", "-ctv", "q8_0",
+    "-ctk", "q8_0", "-ctv", "q8_0", "--no-mmap",
     "--jinja", "--reasoning-format", "deepseek",
 ]
 
