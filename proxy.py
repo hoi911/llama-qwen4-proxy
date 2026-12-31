@@ -61,8 +61,22 @@ def prepare_local_model():
             continue
         cached = find_cached(MODEL["repo"], filename)
         if not cached or os.path.getsize(cached) < 1_000_000_000:
-            print(f"not cached yet (or empty): {filename}", flush=True)
-            return None
+            print(f"cache missing/empty, downloading {filename} to local disk...",
+                  flush=True)
+            import time as _time
+            import urllib.request
+            url = (f"https://huggingface.co/{MODEL['repo']}"
+                   f"/resolve/main/{filename}")
+            start = _time.time()
+            req = urllib.request.Request(url, headers={"User-Agent": "llama-proxy"})
+            with urllib.request.urlopen(req) as resp, \
+                    open(local + ".part", "wb") as dst:
+                shutil.copyfileobj(resp, dst, length=8 * 1024 * 1024)
+            os.rename(local + ".part", local)
+            print(f"downloaded {filename}: "
+                  f"{os.path.getsize(local) / 1e9:.1f}GB in "
+                  f"{_time.time() - start:.0f}s", flush=True)
+            continue
         print(f"copying {filename} to local disk...", flush=True)
         start = time.time()
         with open(cached, "rb") as src, open(local + ".part", "wb") as dst:
