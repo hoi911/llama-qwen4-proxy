@@ -15,16 +15,28 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 LLAMA_PORT = int(os.environ.get("LLAMA_PORT", "8081"))
 PROXY_PORT = int(os.environ.get("PORT", "8080"))
 
+MODELS = {
+    "qwen4": [
+        "-hf", "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+        "-hff", "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf",
+        "--alias", "qwen4-35b-a3b-uncensored",
+        "--spec-type", "draft-mtp", "--spec-draft-n-max", "2",
+    ],
+    "glimmer": [
+        "-hf", "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
+        "-hff", "Muse-Glimmer-1.5-30B-Uncensored-Q8_0.gguf",
+        "--alias", "muse-glimmer-1.5-30b-uncensored",
+        "--no-mmproj",
+    ],
+}
+
 LLAMA_ARGS = [
     "/app/llama-server",
-    "-hf", "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
-    "-hff", "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL-00001-of-00002.gguf",
-    "--alias", "qwen4-35b-a3b-uncensored",
+    *MODELS.get(os.environ.get("MODEL", "qwen4"), MODELS["qwen4"]),
     "--host", "127.0.0.1", "--port", str(LLAMA_PORT),
     "-ngl", "999", "-fa", "on", "-c", "196608", "-np", "1",
     "-ctk", "q8_0", "-ctv", "q8_0",
     "--jinja", "--reasoning-format", "deepseek",
-    "--spec-type", "draft-mtp", "--spec-draft-n-max", "2",
 ]
 
 
