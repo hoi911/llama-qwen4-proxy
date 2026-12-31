@@ -97,6 +97,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if os.environ.get("FORCE_REDOWNLOAD") == "1":
+        import glob
+        import shutil
+        for path in glob.glob(os.path.expanduser(
+                "~/.cache/huggingface/hub/models--OS-Software*")) + glob.glob(
+                "/workspace/.cache/huggingface/hub/models--OS-Software*"):
+            print(f"FORCE_REDOWNLOAD: removing {path}", flush=True)
+            shutil.rmtree(path, ignore_errors=True)
     api_key = os.environ.get("LLAMA_API_KEY")
     if api_key:
         LLAMA_ARGS += ["--api-key", api_key]
